@@ -4,12 +4,13 @@
 
 **Una cara moderna, oscura y en una sola ventana para WSJT-X — mapa mundial en vivo, banderas y ayudas para tus primeros contactos en FT8.**
 
+[![Última versión](https://img.shields.io/github/v/release/eddyv73/skywave-ft8?style=flat-square&color=F0B429&label=versión)](https://github.com/eddyv73/skywave-ft8/releases/latest)
 [![Basado en WSJT-X 3.0.1](https://img.shields.io/badge/basado%20en-WSJT--X%203.0.1-2F81F7?style=flat-square)](https://wsjt.sourceforge.io/wsjtx.html)
 [![Plataforma](https://img.shields.io/badge/plataforma-macOS%20(Apple%20Silicon)-7DA6FF?style=flat-square)](#compilar-en-macos)
 [![Qt 5](https://img.shields.io/badge/Qt-5-41CD52?style=flat-square)](https://www.qt.io)
 [![Licencia: GPL v3](https://img.shields.io/badge/licencia-GPL%20v3-17C964?style=flat-square)](COPYING)
 
-[Qué trae](#qué-trae) · [Recorrido](#recorrido) · [Compilar](#compilar-en-macos) · [Primeros pasos](#primeros-pasos) · [Créditos](#créditos-y-licencia) · [English](README.md)
+[Descargar](#descargar) · [Qué trae](#qué-trae) · [Recorrido](#recorrido) · [Compilar](#compilar-en-macos) · [Primeros pasos](#primeros-pasos) · [Créditos](#créditos-y-licencia) · [English](README.md)
 
 </div>
 
@@ -24,6 +25,20 @@ mientras el decodificador, la transmisión y el control del radio son los de WSJ
 > ⚠️ **Skywave FT8 no es el WSJT-X oficial ni está afiliado a su equipo.** El decodificador, la
 > transmisión y el control del radio son los de WSJT-X, sin cambios. Lo que cambia es la
 > interfaz. Si buscas el programa oficial, descárgalo de <https://wsjt.sourceforge.io>.
+
+## Descargar
+
+**[⬇ Descarga el instalador más reciente](https://github.com/eddyv73/skywave-ft8/releases/latest)** — macOS 15 o más nuevo, Apple Silicon (M1/M2/M3/M4…).
+
+1. Descarga `Skywave-FT8-…-macOS-arm64.pkg` y ábrelo con doble clic.
+2. El instalador no está notarizado por Apple, así que la primera vez macOS no lo deja abrir.
+   Ve a **Ajustes del Sistema → Privacidad y seguridad**, baja hasta el final, haz clic en
+   **Abrir de todos modos** y vuelve a abrirlo.
+3. Abre **Skywave FT8** desde Aplicaciones.
+
+Skywave FT8 guarda su propia configuración (perfil "Skywave"), así que nunca toca un WSJT-X
+oficial instalado en la misma Mac. Cada versión la compila [GitHub Actions](.github/workflows/skywave-release.yml)
+directamente desde este repositorio.
 
 ## Qué trae
 
@@ -100,18 +115,16 @@ codesign --force --deep -s - instalado/wsjtx.app
 - `CMAKE_OSX_DEPLOYMENT_TARGET=14.0` es necesario: el valor original (10.12) ya no compila con
   el libc++ actual.
 - `cmake --install` puede mostrar errores de `fixup_bundle`; la app funciona igual.
+- Esa compilación usa las librerías de Homebrew de tu Mac. Para armar una app completa como la
+  que se publica, sigue los pasos del [pipeline de publicación](.github/workflows/skywave-release.yml)
+  (`macdeployqt` más [Darwin/bundle_deps.py](Darwin/bundle_deps.py)).
 
 ## Primeros pasos
 
-1. Compila e instala (arriba).
-2. Ábrela con **su propio perfil**, para no mezclar su configuración con la del WSJT-X oficial:
-
-   ```sh
-   open -n instalado/wsjtx.app --args --rig-name=XE
-   ```
-
-   (`XE` es solo el nombre del perfil; usa el que quieras.) La primera vez copia tu
-   configuración de radio, audio e indicativo del perfil normal.
+1. [Descarga](#descargar) el instalador, o compílalo tú mismo (arriba).
+2. Abre **Skywave FT8** y pon en Ajustes tu indicativo, cuadrícula, radio y tarjeta de sonido,
+   igual que en WSJT-X. Usa su propio perfil ("Skywave"); para abrir otro al mismo tiempo, usa
+   `open -n "/Applications/Skywave FT8.app" --args --rig-name=OTRO`.
 3. Elige banda con los botones y presiona **Monitor**. En un ciclo de 15 s verás las
    decodificaciones en la tabla y en el mapa.
 4. Para contestarle a alguien, doble clic en su línea. Fíjate en el letrero: no sale nada al
@@ -146,7 +159,7 @@ git diff upstream-3.0.1 HEAD
 
 Para continuar (las contribuciones son bienvenidas):
 
-- Versiones firmadas para macOS y versiones para Linux y Windows.
+- Un instalador notarizado, y versiones para Mac Intel, Linux y Windows.
 - Interfaz en inglés (traducciones).
 - Bitácora con los países trabajados en el mapa.
 

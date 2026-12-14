@@ -213,6 +213,14 @@ int main(int argc, char *argv[])
 
           multiple = true;
         }
+      else
+        {
+          // Skywave FT8: without --rig-name use our own profile, so the
+          // settings, logs and shared memory never mix with an official
+          // WSJT-X installed on the same Mac.
+          a.setApplicationName (a.applicationName () + " - Skywave");
+          multiple = true;
+        }
 
       // now we have the application name we can open the logging and settings
       WSJTXLogging lg;

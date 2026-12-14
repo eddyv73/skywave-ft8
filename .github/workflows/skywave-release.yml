@@ -1,0 +1,158 @@
+name: Skywave FT8 release (macOS)
+
+# Push a tag like v0.1.0 to build the installer and publish a GitHub Release.
+# Run it by hand (Actions → this workflow → Run workflow) to build without
+# publishing: the installer is attached to the run as an artifact.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  HAMLIB_VERSION: "4.7.1"
+  APP_NAME: "Skywave FT8"
+  PKG_ID: "io.github.eddyv73.skywave-ft8"
+
+jobs:
+  macos:
+    runs-on: macos-15          # Apple Silicon (arm64)
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Version
+        id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.0.0-dev.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Skywave FT8 $VERSION"
+
+      - name: Install dependencies
+        run: brew install cmake gcc fftw boost qt@5 libusb autoconf automake libtool pkg-config
+
+      - name: Cache Hamlib
+        id: hamlib-cache
+        uses: actions/cache@v5
+        with:
+          path: hamlib-prefix
+          key: hamlib-macos15-arm64-${{ env.HAMLIB_VERSION }}
+
+      - name: Build Hamlib
+        if: steps.hamlib-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$HAMLIB_VERSION" https://github.com/Hamlib/Hamlib.git hamlib-src
+          cd hamlib-src
+          ./bootstrap
+          ./configure --prefix="$GITHUB_WORKSPACE/hamlib-prefix" \
+            --disable-shared --enable-static --without-cxx-binding
+          make -j"$(sysctl -n hw.ncpu)"
+          make install
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+            -DCMAKE_Fortran_COMPILER="$(brew --prefix gcc)/bin/gfortran" \
+            -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/hamlib-prefix;$(brew --prefix qt@5);$(brew --prefix libusb);$(brew --prefix fftw);$(brew --prefix boost)" \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DWSJT_SKIP_MANPAGES=ON \
+            -Wno-dev
+
+      - name: Build
+        run: cmake --build build -j"$(sysctl -n hw.ncpu)"
+
+      - name: Install into a staging folder
+        # fixup_bundle may print errors here; the bundling step below does that job.
+        run: cmake --install build --prefix stage || true
+
+      - name: Bundle libraries into the app
+        run: |
+          APP=stage/wsjtx.app
+          test -x "$APP/Contents/MacOS/wsjtx" && test -x "$APP/Contents/MacOS/jt9"
+          "$(brew --prefix qt@5)/bin/macdeployqt" "$APP" -always-overwrite
+          python3 Darwin/bundle_deps.py "$APP" "$(brew --prefix gcc)/lib/gcc/current" "$(brew --prefix)/lib"
+          mv "$APP" "stage/$APP_NAME.app"
+
+      - name: Check the decoder runs from the bundle
+        run: |
+          APP="stage/$APP_NAME.app"
+          "$APP/Contents/MacOS/ft8code" "CQ N0CALL FN31" | grep -q "CQ N0CALL"
+          if DYLD_PRINT_LIBRARIES=1 "$APP/Contents/MacOS/jt9" -h 2>&1 | grep -q "$(brew --prefix)"; then
+            echo "::error::jt9 loads libraries from Homebrew"; exit 1
+          fi
+
+      - name: Sign (ad-hoc)
+        run: |
+          codesign --force --deep --sign - "stage/$APP_NAME.app"
+          codesign --verify --deep --strict "stage/$APP_NAME.app"
+
+      - name: Build installer pkg
+        id: pkg
+        run: |
+          VERSION="${{ steps.v.outputs.version }}"
+          PAYLOAD="$RUNNER_TEMP/payload"
+          SCRIPTS="$RUNNER_TEMP/scripts"
+          mkdir -p "$PAYLOAD/Applications" "$PAYLOAD/Library/LaunchDaemons" "$SCRIPTS"
+          cp -R "stage/$APP_NAME.app" "$PAYLOAD/Applications/"
+          # WSJT-X needs a larger shared-memory limit on macOS (same daemon as the official pkg).
+          cp Darwin/com.wsjtx.sysctl.plist "$PAYLOAD/Library/LaunchDaemons/"
+
+          cat > "$SCRIPTS/postinstall" <<'EOF'
+          #!/bin/bash
+          /bin/launchctl load /Library/LaunchDaemons/com.wsjtx.sysctl.plist 2>/dev/null || true
+          /usr/sbin/sysctl kern.sysv.shmmax=52428800 kern.sysv.shmall=25600 2>/dev/null || true
+          exit 0
+          EOF
+          chmod +x "$SCRIPTS/postinstall"
+
+          pkgbuild --analyze --root "$PAYLOAD" "$RUNNER_TEMP/components.plist"
+          /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$RUNNER_TEMP/components.plist"
+          pkgbuild --root "$PAYLOAD" --scripts "$SCRIPTS" \
+            --component-plist "$RUNNER_TEMP/components.plist" \
+            --identifier "$PKG_ID" --version "$VERSION" --install-location / \
+            "$RUNNER_TEMP/component.pkg"
+
+          OUT="Skywave-FT8-${VERSION}-macOS-arm64.pkg"
+          productbuild --package "$RUNNER_TEMP/component.pkg" "$OUT"
+          shasum -a 256 "$OUT" > "$OUT.sha256"
+          echo "file=$OUT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.pkg.outputs.file }}
+          path: |
+            ${{ steps.pkg.outputs.file }}
+            ${{ steps.pkg.outputs.file }}.sha256
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FILE="${{ steps.pkg.outputs.file }}"
+          cat > notes.md <<EOF
+          ## Download
+
+          **[$FILE](https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/$FILE)** — macOS 15 or newer, Apple Silicon (M1/M2/M3/M4…).
+
+          ### Install
+
+          1. Download the \`.pkg\` and double-click it.
+          2. macOS will say it can't verify the developer (the installer isn't notarized by Apple).
+             Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**,
+             then run the installer again.
+          3. Open **Skywave FT8** from Applications.
+
+          Skywave FT8 keeps its own settings (profile "Skywave"), so it never touches an official
+          WSJT-X installed on the same Mac. Based on WSJT-X 3.0.1 — see the [README](https://github.com/${GITHUB_REPOSITORY}#readme).
+          EOF
+          gh release create "$GITHUB_REF_NAME" "$FILE" "$FILE.sha256" \
+            --title "Skywave FT8 ${GITHUB_REF_NAME}" --notes-file notes.md

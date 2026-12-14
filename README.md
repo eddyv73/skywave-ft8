@@ -4,12 +4,13 @@
 
 **A modern, dark, single-window face for WSJT-X — live world map, flags and beginner helpers for your first FT8 contacts.**
 
+[![Latest release](https://img.shields.io/github/v/release/eddyv73/skywave-ft8?style=flat-square&color=F0B429)](https://github.com/eddyv73/skywave-ft8/releases/latest)
 [![Based on WSJT-X 3.0.1](https://img.shields.io/badge/based%20on-WSJT--X%203.0.1-2F81F7?style=flat-square)](https://wsjt.sourceforge.io/wsjtx.html)
 [![Platform](https://img.shields.io/badge/platform-macOS%20(Apple%20Silicon)-7DA6FF?style=flat-square)](#build-on-macos)
 [![Qt 5](https://img.shields.io/badge/Qt-5-41CD52?style=flat-square)](https://www.qt.io)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL%20v3-17C964?style=flat-square)](COPYING)
 
-[Features](#features) · [Tour](#tour) · [Build](#build-on-macos) · [Quick start](#quick-start) · [Credits](#credits-and-license) · [Español](README.es.md)
+[Download](#download) · [Features](#features) · [Tour](#tour) · [Build](#build-on-macos) · [Quick start](#quick-start) · [Credits](#credits-and-license) · [Español](README.es.md)
 
 </div>
 
@@ -24,6 +25,19 @@ transmitter and rig control are untouched WSJT-X. The interface is in Spanish.
 > ⚠️ **Skywave FT8 is not the official WSJT-X and is not affiliated with the WSJT team.**
 > The FT8 decoder, transmission and CAT control are WSJT-X's, unchanged. Only the interface
 > changes. For the official program, go to <https://wsjt.sourceforge.io>.
+
+## Download
+
+**[⬇ Download the latest installer](https://github.com/eddyv73/skywave-ft8/releases/latest)** — macOS 15 or newer, Apple Silicon (M1/M2/M3/M4…).
+
+1. Download `Skywave-FT8-…-macOS-arm64.pkg` and double-click it.
+2. The installer isn't notarized by Apple, so macOS will refuse it the first time. Open
+   **System Settings → Privacy & Security**, scroll down, click **Open Anyway** and run it again.
+3. Open **Skywave FT8** from Applications.
+
+Skywave FT8 keeps its own settings (profile "Skywave"), so it never touches an official WSJT-X
+installed on the same Mac. Every release is built by [GitHub Actions](.github/workflows/skywave-release.yml)
+straight from this repository.
 
 ## Features
 
@@ -96,18 +110,16 @@ codesign --force --deep -s - instalado/wsjtx.app
 - `CMAKE_OSX_DEPLOYMENT_TARGET=14.0` is required: the original value (10.12) no longer builds
   with the current libc++.
 - `cmake --install` may print `fixup_bundle` errors; the app works anyway.
+- That build uses the Homebrew libraries on your Mac. To make a self-contained app like the
+  released one, follow the steps in [the release workflow](.github/workflows/skywave-release.yml)
+  (`macdeployqt` plus [Darwin/bundle_deps.py](Darwin/bundle_deps.py)).
 
 ## Quick start
 
-1. Build and install (above).
-2. Open it with **its own profile**, so its settings never mix with the official WSJT-X:
-
-   ```sh
-   open -n instalado/wsjtx.app --args --rig-name=XE
-   ```
-
-   (`XE` is just the profile name — use any name you like.) The first time it copies your
-   radio, audio and callsign settings from the normal profile.
+1. [Download](#download) the installer, or build it yourself (above).
+2. Open **Skywave FT8** and set your callsign, grid, radio and sound card in Settings, as in
+   WSJT-X. It uses its own profile ("Skywave"); to run another one side by side, start it with
+   `open -n "/Applications/Skywave FT8.app" --args --rig-name=OTHER`.
 3. Pick a band with the band buttons and press **Monitor**. Decodes appear in the table and
    on the map within one 15 s cycle.
 4. To answer someone, double-click their line. Watch the sign: nothing is sent until it reads
@@ -142,7 +154,7 @@ git diff upstream-3.0.1 HEAD
 
 Ideas to continue (contributions welcome):
 
-- Signed builds for macOS and builds for Linux/Windows.
+- A notarized installer, and builds for Intel Macs, Linux and Windows.
 - English interface (translations).
 - Logbook view with worked countries on the map.
 
