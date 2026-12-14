@@ -62,7 +62,7 @@ jobs:
             -DCMAKE_Fortran_COMPILER="$(brew --prefix gcc)/bin/gfortran" \
             -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/hamlib-prefix;$(brew --prefix qt@5);$(brew --prefix libusb);$(brew --prefix fftw);$(brew --prefix boost)" \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-            -DWSJT_SKIP_MANPAGES=ON \
+            -DWSJT_SKIP_MANPAGES=ON -DWSJT_GENERATE_DOCS=OFF \
             -Wno-dev
 
       - name: Build
