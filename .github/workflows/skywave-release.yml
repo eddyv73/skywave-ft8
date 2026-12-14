@@ -35,7 +35,7 @@ jobs:
           echo "Skywave FT8 $VERSION"
 
       - name: Install dependencies
-        run: brew install cmake gcc fftw boost qt@5 libusb autoconf automake libtool pkg-config
+        run: brew install cmake gcc fftw boost qt@5 libusb autoconf automake libtool pkg-config asciidoctor
 
       - name: Cache Hamlib
         id: hamlib-cache
@@ -62,7 +62,7 @@ jobs:
             -DCMAKE_Fortran_COMPILER="$(brew --prefix gcc)/bin/gfortran" \
             -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/hamlib-prefix;$(brew --prefix qt@5);$(brew --prefix libusb);$(brew --prefix fftw);$(brew --prefix boost)" \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-            -DWSJT_SKIP_MANPAGES=ON -DWSJT_GENERATE_DOCS=OFF \
+            -DWSJT_SKIP_MANPAGES=ON \
             -Wno-dev
 
       - name: Build
@@ -76,6 +76,8 @@ jobs:
         run: |
           APP=stage/wsjtx.app
           test -x "$APP/Contents/MacOS/wsjtx" && test -x "$APP/Contents/MacOS/jt9"
+          # The user guide (Help → Local User Guide) must be inside the app.
+          find "$APP" -name "wsjtx-main-*.html" | grep -q . || { echo "::error::user guide missing"; exit 1; }
           "$(brew --prefix qt@5)/bin/macdeployqt" "$APP" -always-overwrite
           python3 Darwin/bundle_deps.py "$APP" "$(brew --prefix gcc)/lib/gcc/current" "$(brew --prefix)/lib"
           mv "$APP" "stage/$APP_NAME.app"
